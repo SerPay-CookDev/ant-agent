@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 
-export const runtime = "edge";
+export const runtime = "nodejs";
+export const maxDuration = 30;
 
 function blocked(url: URL): boolean {
   const host = url.hostname.toLowerCase();

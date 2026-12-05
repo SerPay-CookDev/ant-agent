@@ -7,8 +7,11 @@ import {
   type LLMConfig
 } from "@/lib/llm/providers";
 
-export const runtime = "edge";
+// Node-рантайм + явный лимит: на edge-функциях Vercel режет долгие стримы,
+// а Node на Hobby даёт до 60 секунд — этого хватает на рассуждающую модель.
+export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
+export const maxDuration = 60;
 
 function hintFor(status: number, detail: string): string {
   if (detail.includes("FREE_LIMIT")) {

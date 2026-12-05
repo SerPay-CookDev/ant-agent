@@ -165,6 +165,16 @@ export async function streamChat(
     }
   }
 
+  // Платформа могла оборвать стрим по таймауту функции — одна попытка вслепую.
+  if (!res.ok && (res.status === 504 || res.status === 500 || res.status === 502)) {
+    const detail = await res.text().catch(() => "");
+    if (/TIMEOUT|timeout|FUNCTION_INVOCATION/i.test(detail)) {
+      notify("⏳ Платформа обрезала долгий ответ, пробую ещё раз");
+      await sleep(4000, handlers.signal);
+      res = await attempt();
+    }
+  }
+
   if (!res.ok) {
     const detail = await res.text().catch(() => "");
     let msg = detail.slice(0, 400);

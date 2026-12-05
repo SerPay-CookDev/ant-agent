@@ -10,7 +10,8 @@ const browser = await chromium.launch();
 const page = await browser.newPage({ viewport: { width: 1600, height: 950 } });
 page.on("pageerror", (e) => log("PAGEERROR:", e.message));
 
-await page.goto("http://localhost:3100", { waitUntil: "domcontentloaded" });
+const BASE = process.env.BASE ?? "http://localhost:3100";
+await page.goto(BASE, { waitUntil: "domcontentloaded" });
 await page.waitForSelector("text=Агенты", { timeout: 30000 });
 await page.waitForTimeout(1000);
 await page.screenshot({ path: "out/01-home.png" });
