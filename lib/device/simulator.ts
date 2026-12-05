@@ -143,7 +143,7 @@ export function buildScreen(d: DeviceState): { title: string; elements: UIElemen
     els.push({
       id: "home.hint",
       role: "text",
-      text: "Агент видит этот экран и может нажимать элементы",
+      text: "Агент видит экран и нажимает элементы",
       x: 16,
       y: SCREEN_H - 120,
       w: SCREEN_W - 32,

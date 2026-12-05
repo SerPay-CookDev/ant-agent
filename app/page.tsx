@@ -105,8 +105,12 @@ export default function Page() {
 
           <div className="mt-5 rounded-xl border border-line bg-panel p-3 text-[10px] leading-relaxed text-muted">
             <div className="mb-1 font-semibold text-slate-300">Как это работает</div>
-            Агент видит экран виртуального Android и может нажимать элементы. Отметь агентов
-            галочкой и включи «Рой» — они ответят параллельно.
+            <ol className="list-decimal space-y-1 pl-3">
+              <li>Выбери агента слева или кликни пример в чате — агент подставится сам.</li>
+              <li>Напиши задачу. Агент сам вызовет нужные инструменты (погода, поиск, экран).</li>
+              <li>Устройство справа — то, чем агент управляет. Там видно его действия.</li>
+              <li>Отметь нескольких галочкой и включи «Рой» — ответят параллельно.</li>
+            </ol>
           </div>
         </aside>
 
