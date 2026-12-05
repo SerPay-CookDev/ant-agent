@@ -111,17 +111,19 @@ function row(y: number, id: string, text: string, role: ElementRole, extra: Part
 export function buildScreen(d: DeviceState): { title: string; elements: UIElement[] } {
   const els: UIElement[] = [];
 
+  // Статус-бар виден на любом экране: агент должен понимать состояние Wi-Fi/авиарежима.
+  els.push({ id: "status.time", role: "text", text: "9:41", x: 16, y: 12, w: 60, h: 20 });
+  els.push({
+    id: "status.wifi",
+    role: "text",
+    text: d.airplane ? "✈️" : d.wifi ? "Wi-Fi" : "LTE",
+    x: SCREEN_W - 110,
+    y: 12,
+    w: 94,
+    h: 20
+  });
+
   if (d.screen === "home") {
-    els.push({ id: "status.time", role: "text", text: "9:41", x: 16, y: 12, w: 60, h: 20 });
-    els.push({
-      id: "status.wifi",
-      role: "text",
-      text: d.airplane ? "✈️" : d.wifi ? "Wi-Fi" : "LTE",
-      x: SCREEN_W - 110,
-      y: 12,
-      w: 94,
-      h: 20
-    });
     const cols = 4;
     const cell = 80;
     APPS.forEach((app, i) => {
@@ -332,6 +334,13 @@ function findElement(d: DeviceState, id?: string, x?: number, y?: number): UIEle
 }
 
 export function applyDeviceAction(d: DeviceState, a: DeviceAction): DeviceResult {
+  const res = applyDeviceActionInner(d, a);
+  const kind = a.type + (("id" in a && a.id) ? ":" + a.id : "");
+  res.state.lastAction = kind + " → " + res.message;
+  return res;
+}
+
+function applyDeviceActionInner(d: DeviceState, a: DeviceAction): DeviceResult {
   const state: DeviceState = { ...d, threads: d.threads.map((t) => ({ ...t, msgs: [...t.msgs] })), notes: [...d.notes] };
 
   if (a.type === "read") {

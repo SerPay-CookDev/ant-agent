@@ -44,8 +44,7 @@ function parseLoose(raw: string): { name?: string; args?: Record<string, unknown
   } else if (rawArgs && typeof rawArgs === "object") {
     args = rawArgs as Record<string, unknown>;
   }
-  if (name) return { name, args };
-  return null;
+  return { name, args };
 }
 
 export function extractToolCalls(text: string): { calls: ToolCall[]; clean: string } {
