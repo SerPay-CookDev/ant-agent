@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { resetEverything, useApp } from "@/lib/store";
+import CloudPanel from "./CloudPanel";
 import { Btn } from "./ui";
 
 function Stat({ label, value }: { label: string; value: number | string }) {
@@ -43,6 +44,8 @@ export default function SettingsPanel() {
           модели — так устроен BYOK.
         </p>
       </div>
+
+      <CloudPanel />
 
       <div className="rounded-xl border border-amber-500/20 bg-amber-500/5 p-3 text-[11px] leading-relaxed text-muted">
         <div className="mb-1 font-semibold text-amber-300">Про бесплатные тарифы</div>

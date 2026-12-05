@@ -146,42 +146,53 @@ export const CORE_SKILLS: SkillDef[] = [
     async run(args) {
       const q = String(args.query ?? "").trim();
       if (!q) return "Пустой запрос.";
+      const out: Record<string, unknown> = {};
+
+      // DuckDuckGo Instant Answer — часто без CORS, поэтому в отдельном try
       try {
         const res = await fetch(
           "https://api.duckduckgo.com/?q=" + encodeURIComponent(q) + "&format=json&no_html=1&skip_disambig=1",
           { headers: { Accept: "application/json" } }
         );
-        const data = await res.json();
-        const out: Record<string, unknown> = {};
-        if (data?.AbstractText) {
-          out.abstract = data.AbstractText;
-          out.source = data.AbstractSource;
+        if (res.ok) {
+          const data = await res.json();
+          if (data?.AbstractText) {
+            out.abstract = data.AbstractText;
+            out.source = data.AbstractSource;
+          }
+          if (Array.isArray(data?.RelatedTopics)) {
+            const rel = data.RelatedTopics.slice(0, 6).map((t: any) => t.Text ?? t.FirstURL).filter(Boolean);
+            if (rel.length) out.related = rel;
+          }
         }
-        if (Array.isArray(data?.RelatedTopics)) {
-          const rel = data.RelatedTopics.slice(0, 6).map((t: any) => t.Text ?? t.FirstURL).filter(Boolean);
-          if (rel.length) out.related = rel;
-        }
-        try {
-          const wiki = await fetch(
-            "https://ru.wikipedia.org/w/api.php?action=query&list=search&srsearch=" +
-              encodeURIComponent(q) +
-              "&format=json&origin=*&srlimit=4",
-            { headers: { Accept: "application/json" } }
-          );
+      } catch {
+        /* CORS или сеть — не критично, идём в Википедию */
+      }
+
+      // Википедия — стабильный CORS
+      try {
+        const wiki = await fetch(
+          "https://ru.wikipedia.org/w/api.php?action=query&list=search&srsearch=" +
+            encodeURIComponent(q) +
+            "&format=json&origin=*&srlimit=4",
+          { headers: { Accept: "application/json" } }
+        );
+        if (wiki.ok) {
           const wdata = await wiki.json();
           const hits = (wdata?.query?.search ?? []).map((h: any) => ({
             title: h.title,
             snippet: String(h.snippet ?? "").replace(/<[^>]+>/g, "")
           }));
           if (hits.length) out.wikipedia = hits;
-        } catch {
-          /* не критично */
         }
-        if (!Object.keys(out).length) return "Ничего не найдено по запросу «" + q + "».";
-        return json(out);
-      } catch (e) {
-        return "Поиск не удался: " + (e as Error).message;
+      } catch {
+        /* не критично */
       }
+
+      if (!Object.keys(out).length) {
+        return "Ничего не найдено по запросу «" + q + "». Поиск в интернете недоступен из браузера.";
+      }
+      return json(out);
     }
   },
   {

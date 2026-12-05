@@ -4,47 +4,51 @@ const require = createRequire(import.meta.url);
 const { chromium } = require("/usr/local/lib/node_modules/playwright");
 
 mkdirSync("out", { recursive: true });
+const log = (...a) => console.log(new Date().toISOString().slice(11, 19), ...a);
+
 const browser = await chromium.launch();
 const page = await browser.newPage({ viewport: { width: 1600, height: 950 } });
-const errors = [];
-page.on("pageerror", (e) => errors.push("PAGEERROR: " + e.message));
+page.on("pageerror", (e) => log("PAGEERROR:", e.message));
 
 await page.goto("http://localhost:3100", { waitUntil: "domcontentloaded" });
 await page.waitForSelector("text=Агенты", { timeout: 30000 });
-await page.waitForTimeout(1200);
+await page.waitForTimeout(1000);
 await page.screenshot({ path: "out/01-home.png" });
-console.log("HOME OK");
+log("HOME OK");
 
 await page.locator("aside").getByText("Пилот").first().click();
-await page.waitForTimeout(300);
-
 const ta = page.locator("textarea").first();
-await ta.fill("Включи авиарежим в настройках. Потом открой приложение Заметки, напиши заметку «Купить хлеб» и сохрани её.");
-await page.waitForTimeout(200);
+await ta.fill("Включи авиарежим в настройках.");
 await page.locator("button.btn-accent").first().click();
+log("SENT");
 
 await page.waitForSelector('[data-running="1"]', { timeout: 30000 });
-console.log("RUN STARTED");
-await page.waitForSelector('[data-running="0"]', { timeout: 300000 });
-console.log("RUN FINISHED");
-await page.waitForTimeout(800);
+log("RUN STARTED");
+
+for (let i = 0; i < 40; i++) {
+  await page.waitForTimeout(5000);
+  const st = await page.evaluate(() => {
+    const root = document.querySelector("[data-running]");
+    const main = document.querySelector("main");
+    return {
+      running: root ? root.getAttribute("data-running") : "?",
+      text: main ? main.innerText.replace(/\s+/g, " ").slice(-220) : ""
+    };
+  });
+  log("tick", i, "running=" + st.running, "|", st.text);
+  if (st.running === "0") break;
+}
+
+await page.waitForTimeout(500);
 await page.screenshot({ path: "out/02-chat.png" });
-
-const chatText = await page.evaluate(() => {
-  const main = document.querySelector("main");
-  return main ? main.innerText : "";
-});
-console.log("CHAT:", chatText.replace(/\s+/g, " ").slice(0, 700));
-
 const details = await page.evaluate(() =>
-  [...document.querySelectorAll("details")].map((d) => d.innerText.replace(/\s+/g, " ").slice(0, 220))
+  [...document.querySelectorAll("details")].map((d) => d.innerText.replace(/\s+/g, " ").slice(0, 240))
 );
-console.log("TOOLS:", JSON.stringify(details, null, 1));
-
+log("TOOLS:", JSON.stringify(details, null, 1));
 const right = await page.evaluate(() => {
-  const asides = [...document.querySelectorAll("aside")];
-  return asides[1] ? asides[1].innerText.replace(/\s+/g, " ").slice(0, 500) : "";
+  const a = [...document.querySelectorAll("aside")];
+  return a[1] ? a[1].innerText.replace(/\s+/g, " ").slice(0, 300) : "";
 });
-console.log("RIGHT_PANEL:", right);
-console.log("ERRORS:", JSON.stringify(errors.slice(0, 5)));
+log("RIGHT:", right);
 await browser.close();
+log("DONE");

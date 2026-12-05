@@ -46,7 +46,7 @@ export default function Page() {
             className={"btn " + (s.swarmMode ? "btn-accent" : "")}
             title="Все отмеченные агенты отвечают параллельно"
           >
-            🝆 Рой {s.swarmMode ? "вкл" : "выкл"}
+            🐝 Рой {s.swarmMode ? "вкл" : "выкл"}
             {s.swarmMode && s.swarmAgentIds.length ? " (" + s.swarmAgentIds.length + ")" : ""}
           </button>
           <Btn onClick={() => void newSession()} title="Новая сессия">

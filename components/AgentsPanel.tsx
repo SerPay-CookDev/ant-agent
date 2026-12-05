@@ -46,7 +46,7 @@ export function AgentList() {
             <button
               className={
                 "flex h-4 w-4 shrink-0 items-center justify-center rounded border text-[9px] " +
-                (inSwarm ? "border-accent bg-accent text-[#0b1206]" : "border-line text-transparent")
+                (inSwarm ? "border-accent bg-accent text-[#0b1206]" : "border-line")
               }
               title="Добавить в рой (параллельный запуск)"
               onClick={(e) => {
@@ -54,7 +54,7 @@ export function AgentList() {
                 toggleSwarmAgent(a.id);
               }}
             >
-              ✓
+              {inSwarm ? "✓" : ""}
             </button>
             <span
               className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-base"
@@ -319,10 +319,10 @@ function AgentEditor({ agent, onClose }: { agent: Agent | null; onClose: () => v
                     "mt-0.5 flex h-3.5 w-3.5 shrink-0 items-center justify-center rounded border text-[9px] " +
                     (draft.skills.includes(sk.id)
                       ? "border-accent bg-accent text-[#0b1206]"
-                      : "border-line text-transparent")
+                      : "border-line")
                   }
                 >
-                  ✓
+                  {draft.skills.includes(sk.id) ? "✓" : ""}
                 </span>
                 <span className="min-w-0">
                   <span className="block text-[12px] text-slate-200">

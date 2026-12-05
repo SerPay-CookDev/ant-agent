@@ -181,10 +181,15 @@ export async function streamChat(
   let acc = "";
   const toolMap = new Map<number, { id: string; name: string; args: string }>();
 
-  const absorb = (json: any) => {
+  const absorb = (json: any, emit: boolean) => {
     const delta = json?.choices?.[0]?.delta;
-    if (typeof delta?.content === "string") acc += delta.content;
-    else if (typeof json?.choices?.[0]?.text === "string") acc += json.choices[0].text;
+    let piece = "";
+    if (typeof delta?.content === "string") piece = delta.content;
+    else if (typeof json?.choices?.[0]?.text === "string") piece = json.choices[0].text;
+    if (piece) {
+      acc += piece;
+      if (emit) handlers.onDelta(piece);
+    }
     const calls = delta?.tool_calls;
     if (Array.isArray(calls)) {
       for (const c of calls) {
@@ -215,7 +220,7 @@ export async function streamChat(
     const content =
       data?.choices?.[0]?.message?.content ?? data?.choices?.[0]?.text ?? data?.content ?? "";
     acc = typeof content === "string" ? content : JSON.stringify(content);
-    absorb(data);
+    absorb(data, false);
     handlers.onDelta(acc);
     return { content: acc, toolCalls: finalTools(toolMap) };
   }
@@ -232,7 +237,7 @@ export async function streamChat(
       const payloadLine = trimmed.slice(5).trim();
       if (!payloadLine || payloadLine === "[DONE]") continue;
       try {
-        absorb(JSON.parse(payloadLine));
+        absorb(JSON.parse(payloadLine), true);
       } catch {
         /* игнорируем мусор в потоке */
       }
@@ -250,7 +255,6 @@ export async function streamChat(
   if (buffer.trim()) consume(buffer);
 
   const toolCalls = finalTools(toolMap);
-  if (acc) handlers.onDelta(acc);
   return { content: acc, toolCalls };
 }
 
