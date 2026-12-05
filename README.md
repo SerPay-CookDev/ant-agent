@@ -40,8 +40,19 @@
 
 ## Деплой
 
-GitHub → Vercel, пошагово в [docs/DEPLOY.md](docs/DEPLOY.md). Ни одной обязательной
-переменной окружения.
+**Живая версия: https://anthill-self.vercel.app**
+Репозиторий: https://github.com/SerPay-CookDev/ant-agent
+
+Разворачивание одной командой (нужны `GH_PAT` и `VERCEL_TOKEN`):
+
+    GH_PAT=ghp_... VERCEL_TOKEN=... ./scripts/deploy.sh
+
+Пошагово — в [docs/DEPLOY.md](docs/DEPLOY.md). Ни одной обязательной переменной окружения.
+
+### Что важно знать про хостинг
+- `/api/chat` — Node-рантайм с `maxDuration = 60`: edge-функции Vercel режут долгие
+  стримы, а модель-«рассуждатель» даёт первый токен через 10–25 секунд.
+- При обрыве платформой клиент сам повторяет запрос один раз.
 
 ## Про лимиты (честно)
 
