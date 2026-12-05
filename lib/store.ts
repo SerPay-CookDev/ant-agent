@@ -11,7 +11,7 @@ import type {
   Toast,
   ToolCall
 } from "./types";
-import { idbAll, idbBySession, idbDelete, idbPut } from "./idb";
+import { idbAll, idbBySession, idbDelete, idbPut, kvGet, kvSet } from "./idb";
 import {
   applyDeviceAction,
   defaultDevice,
@@ -120,7 +120,15 @@ function seedAgents(): Agent[] {
       emoji: "🛰",
       tagline: "Ищет факты по интернету и не выдумывает.",
       color: "#38bdf8",
-      skills: ["web.search", "web.open", "calc.eval", "now.datetime", "memory.write", "memory.read"]
+      skills: [
+        "web.search",
+        "web.open",
+        "calc.eval",
+        "now.datetime",
+        "memory.write",
+        "memory.read",
+        "agent.delegate"
+      ]
     }),
     makeAgent({
       name: "Пилот",
@@ -137,7 +145,8 @@ function seedAgents(): Agent[] {
         "screen.launch",
         "now.datetime",
         "memory.write",
-        "memory.read"
+        "memory.read",
+        "agent.delegate"
       ]
     }),
     makeAgent({
@@ -145,7 +154,7 @@ function seedAgents(): Agent[] {
       emoji: "✍️",
       tagline: "Пишет тексты, письма и код.",
       color: "#fbbf24",
-      skills: ["web.open", "web.search", "calc.eval", "memory.write", "memory.read"]
+      skills: ["web.open", "web.search", "calc.eval", "memory.write", "memory.read", "agent.delegate"]
     })
   ];
 }
@@ -163,6 +172,8 @@ const byTs = (a: { ts: number }, b: { ts: number }): number => a.ts - b.ts;
 const byCreated = (a: { createdAt: number }, b: { createdAt: number }): number => a.createdAt - b.createdAt;
 const byUpdatedDesc = (a: { updatedAt: number }, b: { updatedAt: number }): number => b.updatedAt - a.updatedAt;
 
+const SCHEMA_VERSION = 2;
+
 export async function initStore(): Promise<void> {
   if (typeof window !== "undefined") {
     window.addEventListener("ant:notice", (ev) => {
@@ -177,7 +188,20 @@ export async function initStore(): Promise<void> {
     idbAll<MemoryNote>("memory")
   ]);
 
-  const finalAgents = (agents.length ? agents : seedAgents()).slice().sort(byCreated);
+  // Миграция: делегирование появилось во второй версии схемы — добавляем скилл
+  // всем уже созданным агентам, иначе старые агенты не смогут передавать задачи.
+  let storedAgents = agents;
+  const schema = await kvGet<number>("schemaVersion");
+  if ((schema ?? 1) < SCHEMA_VERSION) {
+    storedAgents = storedAgents.map((a) =>
+      a.skills.includes("agent.delegate")
+        ? a
+        : { ...a, skills: [...a.skills, "agent.delegate"], updatedAt: Date.now() }
+    );
+    await kvSet("schemaVersion", SCHEMA_VERSION);
+  }
+
+  const finalAgents = (storedAgents.length ? storedAgents : seedAgents()).slice().sort(byCreated);
   let finalSessions = sessions.slice().sort(byUpdatedDesc);
   if (!finalSessions.length) {
     const s: Session = {
@@ -341,7 +365,10 @@ export async function writeMemory(agentId: string, text: string): Promise<void> 
 
 let delegateDepth = 0;
 
-function buildCtx(agent: Agent): SkillContext {
+function buildCtx(
+  agent: Agent,
+  onDelegateTool?: (call: ToolCall, result: string, ok: boolean) => void
+): SkillContext {
   return {
     get device() {
       return getState().device;
@@ -376,7 +403,10 @@ function buildCtx(agent: Agent): SkillContext {
           memory: getState().memory.filter((m) => m.agentId === target.id),
           ctx: buildCtx(target),
           onDelta: () => undefined,
-          onTool: () => undefined
+          onTool: (call, result, ok) => {
+            // показываем действия делегированного агента: «Пилот → screen.tap»
+            onDelegateTool?.({ name: target.name + " → " + call.name, args: call.args }, result, ok);
+          }
         });
         return res.text || "(агент не ответил)";
       } finally {
@@ -406,18 +436,6 @@ export function agentCanControlScreen(agent: Agent | undefined): boolean {
 export async function sendMessage(text: string): Promise<void> {
   const clean = text.trim();
   if (!clean || getState().running) return;
-
-  // Задача про устройство, а активный агент не умеет — переключаем на того, кто умеет.
-  if (!getState().swarmMode && DEVICE_WORDS.test(clean)) {
-    const current = getState().agents.find((a) => a.id === getState().activeAgentId);
-    if (!agentCanControlScreen(current)) {
-      const pilot = getState().agents.find((a) => agentCanControlScreen(a));
-      if (pilot) {
-        setActiveAgent(pilot.id);
-        toast("Переключил на «" + pilot.name + "» — устройством управляет он", "info");
-      }
-    }
-  }
 
   const st = getState();
   const targets =
@@ -478,7 +496,13 @@ export async function sendMessage(text: string): Promise<void> {
             connectors: getState().connectors,
             device: getState().device,
             memory: getState().memory.filter((m) => m.agentId === agent.id),
-            ctx: buildCtx(agent),
+            ctx: buildCtx(agent, (call, result, ok) => {
+              const cur = getState().messages.find((m) => m.id === msg.id);
+              updateMessage(msg.id, {
+                toolCalls: [...(cur?.toolCalls ?? []), call],
+                toolResults: [...(cur?.toolResults ?? []), { name: call.name, result, ok }]
+              });
+            }),
             onDelta: (chunk) => {
               const cur = getState().messages.find((m) => m.id === msg.id);
               updateMessage(msg.id, { content: (cur?.content ?? "") + chunk });

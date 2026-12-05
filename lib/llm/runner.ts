@@ -40,14 +40,32 @@ function deviceSummary(device: DeviceState): string {
   );
 }
 
+export function capabilitiesOf(agent: Agent): string {
+  const caps: string[] = [];
+  if (agent.skills.some((s) => s.startsWith("screen."))) caps.push("управляет экраном устройства");
+  if (agent.skills.some((s) => s.startsWith("web."))) caps.push("ищет и открывает страницы в интернете");
+  if (agent.skills.includes("calc.eval")) caps.push("считает");
+  if (agent.skills.includes("now.datetime")) caps.push("знает дату и время");
+  if (agent.skills.includes("memory.write")) caps.push("помнит факты");
+  return caps.length ? caps.join(", ") : "тексты и память";
+}
+
 export function buildSystemPrompt(opts: {
   agent: Agent;
   device: DeviceState;
   memory: MemoryNote[];
   tools: { id: string; name: string; description: string; params: string }[];
+  others?: { name: string; emoji: string; caps: string }[];
 }): string {
-  const { agent, device, memory, tools } = opts;
+  const { agent, device, memory, tools, others } = opts;
   const mem = memory.length ? memory.map((m) => "- " + m.text).join("\n") : "(пока пусто)";
+  const team = others?.length
+    ? [
+        "",
+        "ДРУГИЕ АГЕНТЫ (ты можешь передать им задачу через agent.delegate):",
+        ...others.map((o) => "- " + o.emoji + " " + o.name + " — " + o.caps)
+      ].join("\n")
+    : "";
 
   return [
     "Ты — " + agent.name + ", ИИ-агент платформы ANT. " + (agent.tagline || "Полезный, конкретный, без воды."),
@@ -62,6 +80,11 @@ export function buildSystemPrompt(opts: {
     "",
     "ДОСТУПНЫЕ ИНСТРУМЕНТЫ:",
     ...tools.map((t) => "- " + t.id + " (" + t.name + "): " + t.description + " Аргументы: " + t.params),
+    team,
+    "",
+    "ДЕЛЕГИРОВАНИЕ: если задача требует умений, которых нет у тебя (например, действий на экране",
+    "устройства), не делай её сам и не ищи её в интернете — вызови agent.delegate с именем нужного",
+    "агента и чёткой подзадачей, дождись его ответа и передай его пользователю с именем агента.",
     "",
     "ТЕКУЩИЙ ЭКРАН УСТРОЙСТВА:",
     deviceSummary(device),
@@ -103,7 +126,17 @@ export async function runAgentTurn(opts: RunOptions): Promise<RunResult> {
     }
   }));
 
-  let system = buildSystemPrompt({ agent, device: opts.device, memory: opts.memory, tools });
+  const others = ctx.agents
+    .filter((a) => a.id !== agent.id)
+    .map((a) => ({ name: a.name, emoji: a.emoji, caps: capabilitiesOf(a) }));
+
+  let system = buildSystemPrompt({
+    agent,
+    device: opts.device,
+    memory: opts.memory,
+    tools,
+    others
+  });
 
   // Просят про устройство, а у этого агента нет screen.* — подсказываем честный ответ,
   // вместо того чтобы он полез искать в интернете или выдумывал.

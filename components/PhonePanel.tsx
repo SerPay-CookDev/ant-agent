@@ -13,7 +13,7 @@ export default function PhonePanel() {
   };
 
   return (
-    <div className="flex flex-col items-center gap-3">
+    <div className="flex flex-col items-center gap-3 origin-top scale-[0.8] xl:scale-100">
       <div className="phone">
         <div className="phone-screen">
           <div className="absolute left-0 right-0 top-0 flex h-9 items-center justify-between px-5 text-[11px] text-slate-400">

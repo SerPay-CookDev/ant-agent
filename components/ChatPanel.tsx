@@ -30,14 +30,6 @@ export default function ChatPanel() {
   const canWeb = !!active?.skills.some((x) => x.startsWith("web."));
 
   const pickExample = (ex: (typeof EXAMPLES)[number]) => {
-    const target = s.agents.find((a) =>
-      ex.agent === "screen" ? a.skills.some((x) => x.startsWith("screen.")) : a.skills.some((x) => x.startsWith("web."))
-    );
-    if (target && target.id !== s.activeAgentId) {
-      // переключаем активного агента
-      const ev = new CustomEvent("ant:pick-agent", { detail: target.id });
-      window.dispatchEvent(ev);
-    }
     setText(ex.text);
   };
 
@@ -49,10 +41,13 @@ export default function ChatPanel() {
 
   const hint = useMemo(() => {
     if (DEVICE_WORDS.test(text) && !canScreen) {
-      return "Задача про устройство — лучше отдать её агенту «Пилот» (он управляет экраном).";
+      const pilot = s.agents.find((a) => a.skills.some((x) => x.startsWith("screen.")));
+      return pilot
+        ? "Задача про устройство — " + active?.name + " сам передаст её «" + pilot.name + "»."
+        : null;
     }
     return null;
-  }, [text, canScreen]);
+  }, [text, canScreen, s.agents, active]);
 
   return (
     <div className="flex h-full min-h-0 flex-col">

@@ -18,10 +18,12 @@ import {
 } from "@/lib/store";
 
 type Tab = "device" | "connectors" | "settings";
+type Pane = "agents" | "chat" | "device";
 
 export default function Page() {
   const s = useApp();
   const [tab, setTab] = useState<Tab>("device");
+  const [pane, setPane] = useState<Pane>("chat");
 
   useEffect(() => {
     void initStore();
@@ -54,6 +56,27 @@ export default function Page() {
           бесплатные ИИ-агенты · свои коннекторы · рой агентов
         </span>
 
+        <div className="flex items-center gap-1 rounded-lg border border-line bg-panel2 p-0.5 lg:hidden">
+          {(
+            [
+              ["agents", "Агенты"],
+              ["chat", "Чат"],
+              ["device", "Устройство"]
+            ] as [Pane, string][]
+          ).map(([id, label]) => (
+            <button
+              key={id}
+              onClick={() => setPane(id)}
+              className={
+                "rounded-md px-2.5 py-1 text-[12px] transition " +
+                (pane === id ? "bg-accent/15 text-accent" : "text-muted")
+              }
+            >
+              {label}
+            </button>
+          ))}
+        </div>
+
         <div className="ml-auto flex items-center gap-2">
           <button
             onClick={() => setSwarmMode(!s.swarmMode)}
@@ -72,8 +95,13 @@ export default function Page() {
         </div>
       </header>
 
-      <div className="grid min-h-0 flex-1 grid-cols-1 lg:grid-cols-[240px_minmax(0,1fr)_400px]">
-        <aside className="hidden min-h-0 overflow-y-auto border-r border-line bg-panel/40 p-3 lg:block">
+      <div className="grid min-h-0 flex-1 grid-cols-1 lg:grid-cols-[210px_minmax(0,1fr)_330px] xl:grid-cols-[240px_minmax(0,1fr)_400px]">
+        <aside
+          className={
+            "min-h-0 flex-col overflow-y-auto border-r border-line bg-panel/40 p-3 lg:flex " +
+            (pane === "agents" ? "flex" : "hidden")
+          }
+        >
           <AgentList />
 
           <div className="mt-5">
@@ -114,11 +142,20 @@ export default function Page() {
           </div>
         </aside>
 
-        <main className="flex min-h-0 flex-col bg-ink/40">
+        <main
+          className={
+            "min-h-0 flex-col bg-ink/40 lg:flex " + (pane === "chat" ? "flex" : "hidden")
+          }
+        >
           <ChatPanel />
         </main>
 
-        <aside className="hidden min-h-0 flex-col border-l border-line bg-panel/40 lg:flex">
+        <aside
+          className={
+            "min-h-0 flex-col border-l border-line bg-panel/40 lg:flex " +
+            (pane === "device" ? "flex" : "hidden")
+          }
+        >
           <div className="flex gap-1 border-b border-line p-2">
             {(
               [
