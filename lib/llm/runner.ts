@@ -87,6 +87,9 @@ export interface RunResult {
   iterations: number;
 }
 
+const DEVICE_WORDS =
+  /авиарежим|wi-?fi|блютуз|bluetooth|экран|заметк|сообщени|приложени|настройк|телефон|устройств|камер|звонок/i;
+
 export async function runAgentTurn(opts: RunOptions): Promise<RunResult> {
   const { agent, userText, history, onDelta, onTool, ctx } = opts;
   const tools = availableTools(agent, opts.connectors);
@@ -100,10 +103,24 @@ export async function runAgentTurn(opts: RunOptions): Promise<RunResult> {
     }
   }));
 
+  let system = buildSystemPrompt({ agent, device: opts.device, memory: opts.memory, tools });
+
+  // Просят про устройство, а у этого агента нет screen.* — подсказываем честный ответ,
+  // вместо того чтобы он полез искать в интернете или выдумывал.
+  const hasScreen = tools.some((t) => t.id.startsWith("screen."));
+  if (DEVICE_WORDS.test(userText) && !hasScreen) {
+    const pilot = ctx.agents.find((a) => a.skills.some((x) => x.startsWith("screen.")));
+    system +=
+      "\n\nВАЖНО: пользователь просит что-то сделать с устройством, но у тебя НЕТ инструментов screen.*." +
+      " Не выдумывай результат и не ищи это в интернете. Ответь прямо: управлять устройством ты не умеешь" +
+      (pilot ? ", предложи переключиться на агента «" + pilot.name + "»" : "") +
+      ", и предложи то, что всё-таки можешь сделать.";
+  }
+
   const turns: LLMTurn[] = [
     {
       role: "system",
-      content: buildSystemPrompt({ agent, device: opts.device, memory: opts.memory, tools })
+      content: system
     },
     ...history
       .filter((m) => m.role === "user" || m.role === "assistant")

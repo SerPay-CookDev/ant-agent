@@ -63,7 +63,15 @@ export function AgentList() {
               {a.emoji}
             </span>
             <div className="min-w-0 flex-1">
-              <div className="truncate text-[13px] text-slate-200">{a.name}</div>
+              <div className="flex items-center gap-1.5">
+                <span className="truncate text-[13px] text-slate-200">{a.name}</span>
+                {a.skills.some((x) => x.startsWith("screen.")) && (
+                  <span className="chip border-accent/30 text-[9px] text-accent">экран</span>
+                )}
+                {a.skills.some((x) => x.startsWith("web.")) && (
+                  <span className="chip border-accent2/30 text-[9px] text-accent2">веб</span>
+                )}
+              </div>
               <div className="truncate text-[10px] text-muted">
                 {a.provider} · {a.model}
               </div>

@@ -7,7 +7,15 @@ import ConnectorsPanel from "@/components/ConnectorsPanel";
 import PhonePanel from "@/components/PhonePanel";
 import SettingsPanel from "@/components/SettingsPanel";
 import { Btn } from "@/components/ui";
-import { deleteSession, initStore, newSession, selectSession, setSwarmMode, useApp } from "@/lib/store";
+import {
+  deleteSession,
+  initStore,
+  newSession,
+  selectSession,
+  setActiveAgent,
+  setSwarmMode,
+  useApp
+} from "@/lib/store";
 
 type Tab = "device" | "connectors" | "settings";
 
@@ -17,6 +25,12 @@ export default function Page() {
 
   useEffect(() => {
     void initStore();
+    const onPick = (ev: Event) => {
+      const id = (ev as CustomEvent<string>).detail;
+      if (id) setActiveAgent(id);
+    };
+    window.addEventListener("ant:pick-agent", onPick);
+    return () => window.removeEventListener("ant:pick-agent", onPick);
   }, []);
 
   if (!s.ready) {

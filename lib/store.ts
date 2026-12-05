@@ -159,6 +159,10 @@ async function persistAll() {
   ]);
 }
 
+const byTs = (a: { ts: number }, b: { ts: number }): number => a.ts - b.ts;
+const byCreated = (a: { createdAt: number }, b: { createdAt: number }): number => a.createdAt - b.createdAt;
+const byUpdatedDesc = (a: { updatedAt: number }, b: { updatedAt: number }): number => b.updatedAt - a.updatedAt;
+
 export async function initStore(): Promise<void> {
   if (typeof window !== "undefined") {
     window.addEventListener("ant:notice", (ev) => {
@@ -173,8 +177,8 @@ export async function initStore(): Promise<void> {
     idbAll<MemoryNote>("memory")
   ]);
 
-  const finalAgents = agents.length ? agents : seedAgents();
-  let finalSessions = sessions;
+  const finalAgents = (agents.length ? agents : seedAgents()).slice().sort(byCreated);
+  let finalSessions = sessions.slice().sort(byUpdatedDesc);
   if (!finalSessions.length) {
     const s: Session = {
       id: uid(),
@@ -186,7 +190,7 @@ export async function initStore(): Promise<void> {
     finalSessions = [s];
   }
   const active = finalSessions[0];
-  const messages = await idbBySession(active.id);
+  const messages = (await idbBySession(active.id)).slice().sort(byTs);
 
   const finalConnectors = connectors.length
     ? connectors
@@ -199,7 +203,7 @@ export async function initStore(): Promise<void> {
     activeSessionId: active.id,
     activeAgentId: finalAgents[0]?.id ?? "",
     connectors: finalConnectors,
-    memory,
+    memory: memory.slice().sort(byTs).reverse(),
     messages
   });
   await persistAll();
@@ -273,7 +277,7 @@ export async function newSession(title = "Новая сессия"): Promise<str
 }
 
 export async function selectSession(id: string): Promise<void> {
-  const messages = await idbBySession(id);
+  const messages = (await idbBySession(id)).slice().sort(byTs);
   setState({ activeSessionId: id, messages });
 }
 
@@ -391,9 +395,29 @@ function buildCtx(agent: Agent): SkillContext {
   };
 }
 
+const DEVICE_WORDS =
+  /авиарежим|wi-?fi|блютуз|bluetooth|экран|заметк|сообщени|приложени|настройк|телефон|устройств|камер|звонок/i;
+
+export function agentCanControlScreen(agent: Agent | undefined): boolean {
+  if (!agent) return false;
+  return agent.skills.some((s) => s.startsWith("screen."));
+}
+
 export async function sendMessage(text: string): Promise<void> {
   const clean = text.trim();
   if (!clean || getState().running) return;
+
+  // Задача про устройство, а активный агент не умеет — переключаем на того, кто умеет.
+  if (!getState().swarmMode && DEVICE_WORDS.test(clean)) {
+    const current = getState().agents.find((a) => a.id === getState().activeAgentId);
+    if (!agentCanControlScreen(current)) {
+      const pilot = getState().agents.find((a) => agentCanControlScreen(a));
+      if (pilot) {
+        setActiveAgent(pilot.id);
+        toast("Переключил на «" + pilot.name + "» — устройством управляет он", "info");
+      }
+    }
+  }
 
   const st = getState();
   const targets =
